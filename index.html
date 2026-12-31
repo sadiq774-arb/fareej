@@ -35,6 +35,7 @@ h1{font-size:clamp(34px,6vw,52px)}
 .cats small{font-size:14px;font-weight:400}.cats svg{width:64px;height:64px}
 .cats button[aria-pressed=true]{background:var(--key);color:var(--keyt)}
 details{background:var(--card);border-radius:16px;padding:12px 18px;margin-top:22px}summary{cursor:pointer;font-weight:700;min-height:32px}details ul{margin:8px 0;padding-inline-start:20px}
+#st{display:flex;flex-wrap:wrap;gap:8px 28px;margin-top:22px;font-weight:600}#st:empty{display:none}#st b{font-size:32px}
 /* اللوحة */
 .score{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .tm{border-radius:18px;padding:10px 16px 14px;border:5px solid transparent}
@@ -386,7 +387,18 @@ const ready=(c,g=L.g+1)=>[200,400,600].every(v=>free(c,v,g).length>1);
 const wait=c=>{let n=0;while(n<GAP&&!ready(c,L.g+1+n))n++;return n};
 const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
 const deal=()=>{for(const c of S.c)S.deck[c]=[200,400,600].flatMap(v=>mix(free(c,v,L.g+1)).slice(0,2))};
-const mark=()=>{const [c,k]=S.cur;if(!S.g)S.g=++L.g;L.q[`${c}-${VAL[k]}-${S.deck[c][k]}`]=S.g;keep()};
+const mark=()=>{const [c,k]=S.cur;if(!S.g){S.g=++L.g;count('games',1)}L.q[`${c}-${VAL[k]}-${S.deck[c][k]}`]=S.g;keep()};
+// إحصائية الزوار: تعمل على رابط GitHub Pages فقط، عبر خدمة Abacus المجانية
+const SITE='sadiq774-arb.github.io',CNT='https://abacus.jasoncameron.dev/',NS='sadiq774-arb-fareej';
+const ST={visitors:null,visits:null,games:null},STN={visitors:'الزوار',visits:'الزيارات',games:'الألعاب'};
+const stat=()=>{const e=$('#st');if(e)e.innerHTML=Object.keys(ST).filter(k=>ST[k]!=null).map(k=>`<span>${STN[k]}: <b class="num">${ST[k].toLocaleString('en')}</b></span>`).join('')};
+const count=async(k,add)=>{if(location.hostname!=SITE)return;try{const x=await fetch(`${CNT}${add?'hit':'get'}/${NS}/${k}`,{signal:AbortSignal.timeout(8000)}),n=x.status==404?0:+(await x.json()).value;if((x.ok||x.status==404)&&Number.isFinite(n)){ST[k]=n;stat();return true}}catch{}};
+const visit=async()=>{
+ let old=1,now=1;try{old=localStorage.getItem('fareej-visitor');now=sessionStorage.getItem('fareej-visit')}catch{}
+ if(await count('visitors',!old)&&!old)try{localStorage.setItem('fareej-visitor',1)}catch{}
+ if(await count('visits',!now)&&!now)try{sessionStorage.setItem('fareej-visit',1)}catch{}
+ if(ST.games==null)count('games');
+};
 function setup(){
  const old=load();S.c=S.c.filter(c=>ready(c));
  app.innerHTML=`<h1>لوحة الفريج</h1><p style="margin:4px 0 0">تحدي النويدرات: ${C.length} فئة و${TOT} سؤالًا عن القرية</p>${old&&!['set','end'].includes(old.v)?`<div class="row" style="margin-top:10px">${B('resume','أكمل اللعبة السابقة','go')}</div>`:''}
@@ -395,8 +407,10 @@ function setup(){
  <div class="cats">${C.map((c,i)=>{const n=wait(i);return B('cat',I[c[1]]+c[0]+(n?`<small>تعود بعد ${n==1?'لعبة':n==2?'لعبتين':n+' ألعاب'}</small>`:''),'',i,`aria-pressed="${S.c.includes(i)}" ${n?'disabled':''}`)}).join('')}</div>
  <div class="row">${B('start','ابدأ اللعب','go','',S.c.length==6?'':'disabled')}${document.fullscreenEnabled?B('full','ملء الشاشة'):''}</div>
  <details><summary>طريقة اللعب ووسائل المساعدة</summary><ul><li>يختار الفريق صاحب الدور سؤالًا، وله 60 ثانية. فإن عجز، انتقل السؤال إلى المنافس 20 ثانية.</li><li>يكشف المقدّم الإجابة ويختار من أصاب، ثم ينتقل الدور.</li>${Object.values(H).map(h=>`<li><b>${h[0]}:</b> ${h[1]}.</li>`).join('')}<li>لا يعود أي سؤال ظهر إلا بعد خمس ألعاب على الجهاز والمتصفح نفسيهما. وإذا نفدت أسئلة فئة، أُقفلت حتى يحين موعد عودتها.</li><li>لكل فريق كل وسيلة مرة واحدة. تُختار الدانة أو الطبعة قبل فتح السؤال، والنهّام والسنيار أثناءه.</li></ul></details>
+ <div id="st" role="status" aria-label="إحصائية الزوار"></div>
  ${L.g?`<div class="row" style="margin-top:16px"><span>لُعبت على هذا الجهاز: ${L.g}</span>${B('wipe',S.sure?'اضغط مرة أخرى للتأكيد':'امسح سجل الأسئلة')}</div>`:''}
- <details><summary>مصادر الأسئلة</summary><p>أغلب الأسئلة من <a style="color:inherit" href="https://nwidrat.net/home/wp-content/uploads/2018/12/nuwaidrat.pdf">كتاب «قرية النويدرات بين الماضي والحاضر»</a>، والبقية من <a style="color:inherit" href="https://www.alwasatnews.com/news/1227195.html">ندوة نادي النويدرات 2017</a> و<a style="color:inherit" href="https://www.alwasatnews.com/news/403676.html">حوار الحاج علي بودهوم</a> و<a style="color:inherit" href="https://nwidrat.net/home/9818/">بحث يوسف مدن عن بربورة</a> و<a style="color:inherit" href="https://nwidrat.net/home/6682/">مقال قرية الفارسية</a> و<a style="color:inherit" href="https://nwidrat.net/home/4682/">مصادر المؤرخين عن بربورة</a> و<a style="color:inherit" href="https://folkculturebh.org/ar/?id=232&amp;issue=2&amp;page=article">دراسة عادات الزواج</a>. بعضها روايات شفوية.</p></details>`;
+ <details><summary>مصادر الأسئلة</summary><p>أغلب الأسئلة من <a style="color:inherit" href="https://nwidrat.net/home/wp-content/uploads/2018/12/nuwaidrat.pdf">كتاب «قرية النويدرات بين الماضي والحاضر»</a>، والبقية من <a style="color:inherit" href="https://www.alwasatnews.com/news/1227195.html">ندوة نادي النويدرات 2017</a> و<a style="color:inherit" href="https://www.alwasatnews.com/news/403676.html">حوار الحاج علي بودهوم</a> و<a style="color:inherit" href="https://nwidrat.net/home/9818/">بحث يوسف مدن عن بربورة</a> و<a style="color:inherit" href="https://nwidrat.net/home/6682/">مقال قرية الفارسية</a> و<a style="color:inherit" href="https://nwidrat.net/home/4682/">مصادر المؤرخين عن بربورة</a> و<a style="color:inherit" href="https://folkculturebh.org/ar/?id=232&amp;issue=2&amp;page=article">دراسة عادات الزواج</a>. بعضها روايات شفوية.</p><p>إحصائية الزوار تقريبية، وتُحسب عبر خدمة Abacus الخارجية دون أسماء أو بيانات اللاعبين.</p></details>`;
+ stat();
 }
 const scores=()=>`<div class="score">${S.T.map((t,i)=>{const me=S.turn==i;return `<div class="tm ${AB[i]} ${me?'on':''}"><div class="top"><span>${esc(t.n)}</span>${S.v=='board'?`<span class="pm">${B('adj','+','',i+',100',`aria-label="زد 100 نقطة"`)}${B('adj','−','',i+',-100',`aria-label="اخصم 100 نقطة"`)}</span>`:''}</div><div class="num">${t.s}</div><div class="help">${Object.keys(H).map(k=>{const pre='dt'.includes(k),on=me&&S.arm==k,ok=me&&!t.u[k]&&(S.v=='board'?pre:S.v=='q'&&!S.ph&&!pre);return B('help',H[k][0],t.u[k]&&!on?'u':'',k,`title="${H[k][1]}" aria-pressed="${on}" ${ok?'':'disabled'}`)}).join('')}</div></div>`}).join('')}</div>`;
 function board(){
@@ -440,7 +454,7 @@ const act={
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled)act[b.dataset.a](b.dataset.v)});
 document.addEventListener('input',e=>{if(e.target.id.startsWith('tm'))S.T[+e.target.id.slice(2)].n=e.target.value});
 const boot=d=>{if(d&&d.v&&d.deck)S=d;draw()},hot=window.claude?.hot;
-hot?.snapshot?.(()=>S);hot?.ready?hot.ready(boot):boot(hot?.data);
+hot?.snapshot?.(()=>S);hot?.ready?hot.ready(boot):boot(hot?.data);visit();
 }
 </script>
 </body>
